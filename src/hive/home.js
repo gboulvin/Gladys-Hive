@@ -76,6 +76,25 @@ export function batteryOf(home, product) {
   return Number.isFinite(value) ? value : null;
 }
 
+// Intl formatters hold native memory the GC does not see: build one per time
+// zone, once, and reuse it rather than creating one at every call.
+const localTimeFormatters = new Map();
+
+function localTimeFormatter(timeZone) {
+  let formatter = localTimeFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      weekday: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    localTimeFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
 /**
  * Weekday and minutes since midnight of `date` in the home's time zone (the
  * Hive schedules are written in local time).
@@ -83,13 +102,7 @@ export function batteryOf(home, product) {
 export function localTime(date, timeZone) {
   let parts;
   try {
-    parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone,
-      weekday: 'long',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).formatToParts(date);
+    parts = localTimeFormatter(timeZone).formatToParts(date);
   } catch {
     return localTime(date, 'Europe/London');
   }
